@@ -1,0 +1,379 @@
+{
+  "name": "Microsoft Teams Meeting Notetaker",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "871fa156-3198-46fa-861f-81a8847b4363",
+      "name": "Start",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        240,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "1",
+              "name": "meetingNotes",
+              "value": "Meeting notes from Microsoft Teams meeting:\n\nAttendees: John, Sarah, Mike\n\nDiscussion:\n- Reviewed Q1 sales performance\n- Discussed new product launch timeline\n- Identified key action items\n\nAction Items:\n1. John to prepare sales report by Friday\n2. Sarah to schedule follow-up meeting with marketing team\n3. Mike to update project timeline and share with team\n4. All team members to review budget proposal before next meeting",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "55a52cea-5197-4a05-b8a8-1dbf211cf781",
+      "name": "Input Meeting Notes",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        464,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Extract all action items and tasks from the following meeting notes. For each task, identify the person responsible and the deadline if mentioned:\n\n{{ $json.meetingNotes }}",
+        "options": {
+          "systemMessage": "You are a helpful assistant that extracts action items and tasks from meeting notes. Format the output as a clear list with person responsible and deadline for each task."
+        }
+      },
+      "id": "6e66b1ae-905e-4f04-8498-18b8199b4bea",
+      "name": "Extract Tasks",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        688,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-5-mini"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "id": "be9e5336-27b0-4e82-a14b-68d96a0439b8",
+      "name": "OpenAI Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        768,
+        528
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "K0xA1PtFueOeOVvF",
+          "name": "n8n free OpenAI API credits"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Create a concise summary of the following meeting notes, highlighting key discussion points and decisions:\n\n{{ nodeJson(inputMeetingNotes, \"meetingNotes\") }}",
+        "options": {
+          "systemMessage": "You are a helpful assistant that creates concise meeting summaries. Focus on key discussion points, decisions made, and overall meeting outcomes."
+        }
+      },
+      "id": "e6e78cd7-7655-48ad-b4da-8c27c2b09c57",
+      "name": "Summarize Meeting",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        1040,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Create a professional email that includes:\n\n1. Meeting Summary:\n{{ nodeJson(summarizeMeeting, \"output\") }}\n\n2. Action Items:\n{{ $json.output }}\n\nThe email should be addressed to all meeting attendees and have a clear subject line.",
+        "options": {
+          "systemMessage": "You are a helpful assistant that drafts professional follow-up emails after meetings. Include a greeting, meeting summary, action items section, and closing. Format the email professionally."
+        }
+      },
+      "id": "7543179f-39d7-486d-95b5-9fee19759edf",
+      "name": "Draft Email",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        1392,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "draft",
+        "subject": "={{ $json.emailDraft.split(\"\\n\")[0].replace(\"Subject: \", \"\") }}",
+        "message": "={{ $json.emailDraft.split(\"\\n\").slice(2).join(\"\\n\") }}",
+        "options": {
+          "sendTo": "scarlettaung119@gmail.com"
+        }
+      },
+      "id": "1ddd9dbc-f3fc-4a77-b180-18612804b867",
+      "name": "Create Gmail Draft",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        2192,
+        400
+      ],
+      "webhookId": "468abe64-09af-4a01-a223-2ebd20551038",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "8kmOqLfk6P1Iahjb",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "1",
+              "name": "emailDraft",
+              "value": "={{ $json.output }}",
+              "type": "string"
+            },
+            {
+              "id": "2",
+              "name": "actionItems",
+              "value": "={{ $('Extract Tasks').item.json.output }}",
+              "type": "string"
+            },
+            {
+              "id": "3",
+              "name": "meetingSummary",
+              "value": "={{ $('Summarize Meeting').item.json.output }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a7975298-f173-48b1-b915-edaa9af9b002",
+      "name": "Format for Review",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1744,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.emailDraft }}",
+              "rightValue": "hallucination",
+              "operator": {
+                "type": "string",
+                "operation": "contains"
+              },
+              "id": "2b286101-17c9-495b-84df-05352c6cacd2"
+            },
+            {
+              "leftValue": "={{ $json.emailDraft }}",
+              "rightValue": "I don't see",
+              "operator": {
+                "type": "string",
+                "operation": "contains"
+              },
+              "id": "de40e0d9-2ee0-42eb-a22a-3f33b6d1917a"
+            },
+            {
+              "leftValue": "={{ $json.emailDraft }}",
+              "rightValue": "[Meeting Title]",
+              "operator": {
+                "type": "string",
+                "operation": "contains"
+              },
+              "id": "1daadb78-de52-4dd2-9929-994e908381f0"
+            },
+            {
+              "leftValue": "={{ $json.actionItems }}",
+              "rightValue": "No action items",
+              "operator": {
+                "type": "string",
+                "operation": "contains"
+              },
+              "id": "d3d6e72f-22bf-4802-9317-c79dd3d4b0a0"
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      },
+      "id": "e4b7712d-016b-41c1-9063-a92287ff4f93",
+      "name": "Check for Issues",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1968,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "channelMessage",
+        "operation": "getAll",
+        "teamId": "<__PLACEHOLDER_VALUE__Microsoft Teams Team ID__>",
+        "channelId": "<__PLACEHOLDER_VALUE__Microsoft Teams Channel ID__>"
+      },
+      "id": "be321128-a500-4056-add6-4596e95709af",
+      "name": "Send to Teams for Review",
+      "type": "n8n-nodes-base.microsoftTeams",
+      "typeVersion": 1.1,
+      "position": [
+        2192,
+        208
+      ],
+      "credentials": {
+        "microsoftTeamsOAuth2Api": {
+          "id": "TYplTNvt5dEIv906",
+          "name": "Microsoft Teams account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "Input Meeting Notes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Input Meeting Notes": {
+      "main": [
+        [
+          {
+            "node": "Extract Tasks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Tasks": {
+      "main": [
+        [
+          {
+            "node": "Summarize Meeting",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Extract Tasks",
+            "type": "ai_languageModel",
+            "index": 0
+          },
+          {
+            "node": "Summarize Meeting",
+            "type": "ai_languageModel",
+            "index": 0
+          },
+          {
+            "node": "Draft Email",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Summarize Meeting": {
+      "main": [
+        [
+          {
+            "node": "Draft Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Draft Email": {
+      "main": [
+        [
+          {
+            "node": "Format for Review",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format for Review": {
+      "main": [
+        [
+          {
+            "node": "Check for Issues",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check for Issues": {
+      "main": [
+        [
+          {
+            "node": "Send to Teams for Review",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Create Gmail Draft",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "c5e405ca-c938-4a5c-9d01-2915db838366",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "6fe38e046d0f7c8bd66643e48159eb98200926ac8d9f5d4cd9a39b88fcecc499"
+  },
+  "nodeGroups": [],
+  "id": "lOrACgt0TqVc1Q2p",
+  "tags": []
+}
